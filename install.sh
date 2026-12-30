@@ -2,22 +2,17 @@
 set -euo pipefail
 
 # ==========================================
-# Dotfiles installer -- Fedora Everything NetInstall
+# Dotfiles installer -- Arch Linux / EndeavourOS
 #
-# Targets a clean Fedora Everything NetInstall with NO software
-# template selected (pure bare Linux base). Installs the base system
-# from packages/fedora-base.txt, then Umbriel, Noctalia and everyday
-# tools on top of it.
+# Targets a clean Arch Linux or EndeavourOS installation. Installs the
+# base system from packages/arch-base.txt, desktop and CLI packages
+# from packages/arch.txt, and AUR packages from packages/aur.txt.
 #
-# Runs in two stages ONLY when needed: an NVIDIA machine with Secure
-# Boot enabled has to reboot to enroll the MOK key before the kernel
-# module can load. Otherwise it runs to completion in one go.
+# Uses Umbriel (window manager), Noctalia (shell), Noctalia Greeter
+# (login screen), and Luciole (file manager & file picker portal).
 # ==========================================
 
 REPO="https://github.com/r3p-dev/dotfiles/archive/refs/heads/main.tar.gz"
-STATE_FILE="$HOME/.local/state/r3p-dotfiles-stage"
-MOK_KEY="/etc/pki/akmods/certs/public_key.der"
-
 TEMP_DIR="$(mktemp -d)"
 
 cleanup() {
@@ -28,11 +23,11 @@ trap cleanup EXIT
 
 MISSING_PACKAGES=()
 
-echo "==> Dotfiles installer"
+echo "==> Dotfiles installer (Arch Linux)"
 echo
 
 # ------------------------------------------
-# Make sure this is Fedora
+# Make sure this is Arch Linux
 # ------------------------------------------
 
 if [[ ! -f /etc/os-release ]]; then
@@ -43,8 +38,8 @@ fi
 # shellcheck disable=SC1091
 . /etc/os-release
 
-if [[ "$ID" != "fedora" ]]; then
-    echo "ERROR: This script targets Fedora. Detected: $ID"
+if [[ "$ID" != "arch" && "${ID_LIKE:-}" != *"arch"* ]]; then
+    echo "ERROR: This script targets Arch Linux / EndeavourOS. Detected: $ID"
     exit 1
 fi
 
@@ -87,10 +82,6 @@ trap 'cleanup; cleanup_sudo' EXIT
 # ------------------------------------------
 # Bootstrap tools
 # ------------------------------------------
-#
-# Minimal Install (@core) ships without tar, git or pciutils, and all
-# three are needed before anything else -- including lspci to detect
-# NVIDIA.
 
 BOOTSTRAP_TOOLS=()
 
@@ -100,9 +91,7 @@ done
 
 if ((${#BOOTSTRAP_TOOLS[@]} > 0)); then
     echo "==> Installing bootstrap tools: ${BOOTSTRAP_TOOLS[*]}"
-
-    # lspci lives in the package named pciutils.
-    sudo dnf install -y "${BOOTSTRAP_TOOLS[@]/lspci/pciutils}"
+    sudo pacman -S --needed --noconfirm "${BOOTSTRAP_TOOLS[@]/lspci/pciutils}"
 fi
 
 # ------------------------------------------
@@ -118,86 +107,9 @@ else
     echo "==> No NVIDIA GPU; skipping proprietary driver"
 fi
 
-SECURE_BOOT=0
-
-if command -v mokutil &>/dev/null; then
-    if mokutil --sb-state 2>/dev/null | grep -qi 'enabled'; then
-        SECURE_BOOT=1
-    fi
-elif [[ -d /sys/firmware/efi ]]; then
-    # mokutil is not installed yet; read the EFI variable directly. The
-    # last byte of SecureBoot is 1 when it is enabled.
-    if [[ -r /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c ]]; then
-        if [[ "$(od -An -t u1 -j 4 -N 1 \
-            /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c |
-            tr -d ' ')" == "1" ]]; then
-            SECURE_BOOT=1
-        fi
-    fi
-fi
-
-((SECURE_BOOT)) && echo "==> Secure Boot is enabled"
-
 # ------------------------------------------
-# Stage detection
+# Download dotfiles
 # ------------------------------------------
-
-STAGE=1
-
-[[ -f "$STATE_FILE" ]] && STAGE="$(cat "$STATE_FILE")"
-
-# ==========================================
-# STAGE 1 -- MOK key enrollment
-# ==========================================
-#
-# Only relevant for NVIDIA with Secure Boot. Modules built by akmods
-# are signed with a local key, and that key has to be enrolled in the
-# firmware before the kernel will load them. Enrollment needs a reboot
-# and a manual confirmation on the blue MOK Manager screen.
-
-if ((STAGE == 1)) && ((HAS_NVIDIA)) && ((SECURE_BOOT)); then
-    echo
-    echo "=========================================="
-    echo " Stage 1: Secure Boot key enrollment"
-    echo "=========================================="
-
-    sudo dnf install -y kmodtool akmods mokutil openssl
-
-    if sudo mokutil --test-key "$MOK_KEY" 2>/dev/null | grep -qi 'already enrolled'; then
-        echo "==> MOK key is already enrolled; skipping to stage 2"
-        STAGE=2
-    else
-        echo "==> Generating akmods signing key"
-        sudo kmodgenca -a
-
-        echo "==> Importing MOK key"
-        echo "==> You will be asked for a one-time password."
-        echo "==> Remember it: the blue MOK Manager screen asks for it after reboot."
-
-        sudo mokutil --import "$MOK_KEY"
-
-        mkdir -p "$(dirname "$STATE_FILE")"
-        echo "2" >"$STATE_FILE"
-
-        echo
-        echo "=========================================="
-        echo " REBOOT REQUIRED"
-        echo "=========================================="
-        echo "1. Reboot now"
-        echo "2. On the blue MOK Manager screen: Enroll MOK -> Continue"
-        echo "3. Enter the password you just set"
-        echo "4. Boot back into Fedora and run this script again"
-        echo
-
-        read -rp "Press ENTER to reboot, or Ctrl-C to reboot later..."
-        sudo reboot
-        exit 0
-    fi
-fi
-
-# ==========================================
-# STAGE 2 -- full installation
-# ==========================================
 
 echo "==> Downloading dotfiles..."
 
@@ -205,9 +117,9 @@ curl -fsSL "$REPO" | tar -xz -C "$TEMP_DIR"
 
 SCRIPT_DIR="$TEMP_DIR/dotfiles-main"
 
-FEDORA_BASE_PACKAGES="$SCRIPT_DIR/packages/fedora-base.txt"
-FEDORA_PACKAGES="$SCRIPT_DIR/packages/fedora.txt"
-CARGO_PACKAGES="$SCRIPT_DIR/packages/cargo.txt"
+ARCH_BASE_PACKAGES="$SCRIPT_DIR/packages/arch-base.txt"
+ARCH_PACKAGES="$SCRIPT_DIR/packages/arch.txt"
+AUR_PACKAGES="$SCRIPT_DIR/packages/aur.txt"
 CONFIGS_DIR="$SCRIPT_DIR/configs"
 
 read_package_list() {
@@ -215,15 +127,11 @@ read_package_list() {
 
     [[ -f "$file" ]] || return 1
 
-    grep -vE '^[[:space:]]*(#|$)' "$file" | sed 's/[[:space:]]*#.*$//'
+    grep -vE '^[[:space:]]*(#|$)' "$file" | sed 's/[[:space:]]*#.*$//' | sed 's/[[:space:]]*$//'
 }
 
-dnf_install() {
-    # Try everything in one go first. If a single package name is
-    # unavailable, dnf aborts the whole transaction, so the fallback
-    # installs them one by one and records the ones that fail.
-
-    if sudo dnf install -y "$@"; then
+pacman_install() {
+    if sudo pacman -S --needed --noconfirm "$@"; then
         return 0
     fi
 
@@ -232,205 +140,123 @@ dnf_install() {
     local pkg
 
     for pkg in "$@"; do
-        if ! sudo dnf install -y "$pkg"; then
+        if ! sudo pacman -S --needed --noconfirm "$pkg"; then
             MISSING_PACKAGES+=("$pkg")
         fi
     done
 }
 
-add_repo_file() {
-    local url="$1"
+aur_install() {
+    local helper="$1"
+    shift
 
-    sudo dnf config-manager addrepo --from-repofile="$url" 2>/dev/null 
+    if "$helper" -S --needed --noconfirm "$@"; then
+        return 0
+    fi
+
+    echo "==> Falling back to per-package AUR installation..."
+
+    local pkg
+
+    for pkg in "$@"; do
+        if ! "$helper" -S --needed --noconfirm "$pkg"; then
+            MISSING_PACKAGES+=("aur:$pkg")
+        fi
+    done
 }
 
+# ------------------------------------------
+# System update
+# ------------------------------------------
+
 echo "==> Updating system..."
-sudo dnf upgrade -y --refresh
+sudo pacman -Syu --noconfirm
 
 # ------------------------------------------
-# RPM Fusion
+# Official repository packages
 # ------------------------------------------
 
-echo "==> Enabling RPM Fusion..."
-
-sudo dnf install -y \
-    "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$VERSION_ID.noarch.rpm" \
-    "https://mirrors.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-$VERSION_ID.noarch.rpm" ||
-    echo "WARNING: RPM Fusion setup failed; codecs and NVIDIA driver will be unavailable."
-
-# ------------------------------------------
-# Codec & Hardware Acceleration
-# ------------------------------------------
-#
-# Fedora ships a trimmed ffmpeg-free and mesa-va-drivers. If they are
-# present on the system, swap them for the full versions from RPM Fusion.
-# On a pure bare netinstall where they are absent, install them directly.
-
-echo "==> Installing full ffmpeg..."
-
-if rpm -q ffmpeg-free &>/dev/null; then
-    sudo dnf swap -y ffmpeg-free ffmpeg --allowerasing ||
-        echo "WARNING: ffmpeg swap failed."
-else
-    dnf_install ffmpeg
-fi
-
-echo "==> Installing multimedia groups..."
-
-sudo dnf group install -y multimedia \
-    --setopt="install_weak_deps=False" \
-    --exclude=PackageKit-gstreamer-plugin ||
-    echo "WARNING: multimedia group install failed."
-
-sudo dnf group install -y sound-and-video ||
-    echo "WARNING: sound-and-video group install failed."
-
-echo "==> Installing full Mesa VA-API drivers..."
-
-if rpm -q mesa-va-drivers &>/dev/null; then
-    sudo dnf swap -y mesa-va-drivers mesa-va-drivers-freeworld --allowerasing ||
-        echo "WARNING: mesa-va-drivers swap failed."
-else
-    dnf_install mesa-va-drivers-freeworld
-fi
-
-# ------------------------------------------
-# Terra
-# ------------------------------------------
-
-echo "==> Enabling Terra..."
-
-sudo dnf install -y --nogpgcheck \
-    --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' \
-    terra-release ||
-    echo "WARNING: Terra setup failed; umbriel and noctalia-greeter will be missing."
-
-# ------------------------------------------
-# COPR
-# ------------------------------------------
-#
-# hyprpicker and yazi are not in the official Fedora repositories.
-
-echo "==> Enabling COPR repositories..."
-
-# dnf5 moved the copr subcommand into a separate plugin package.
-sudo dnf install -y dnf5-plugins 2>/dev/null ||
-    sudo dnf install -y dnf-plugins-core ||
-    echo "WARNING: dnf plugins install failed; copr may be unavailable."
-
-sudo dnf -y copr enable lionheartp/Hyprland ||
-    echo "WARNING: COPR lionheartp/Hyprland failed; hyprpicker will be missing."
-
-sudo dnf -y copr enable lihaohong/yazi ||
-    echo "WARNING: COPR lihaohong/yazi failed; yazi will be missing."
-
-# ------------------------------------------
-# Vendor repositories
-# ------------------------------------------
-
-echo "==> Adding vendor repositories..."
-
-if [[ ! -f /etc/yum.repos.d/brave-browser.repo ]]; then
-    add_repo_file https://brave-browser-rpm-release.s3.brave.com/brave-browser.repo ||
-        echo "WARNING: Brave repository setup failed."
-fi
-
-if [[ ! -f /etc/yum.repos.d/vscode.repo ]]; then
-    sudo rpm --import https://packages.microsoft.com/keys/microsoft.asc || true
-
-    sudo tee /etc/yum.repos.d/vscode.repo >/dev/null <<'EOF'
-[code]
-name=Visual Studio Code
-baseurl=https://packages.microsoft.com/yumrepos/vscode
-enabled=1
-autorefresh=1
-type=rpm-md
-gpgcheck=1
-gpgkey=https://packages.microsoft.com/keys/microsoft.asc
-EOF
-fi
-
-if [[ ! -f /etc/yum.repos.d/gh-cli.repo ]]; then
-    add_repo_file https://cli.github.com/packages/rpm/gh-cli.repo ||
-        echo "WARNING: GitHub CLI repository setup failed."
-fi
-
-# ------------------------------------------
-# Packages
-# ------------------------------------------
-#
-# Base system first: audio, network, Bluetooth, fonts, and everything
-# else Minimal lacks. On Workstation most of it is already installed.
-
-if [[ -f "$FEDORA_BASE_PACKAGES" ]]; then
+if [[ -f "$ARCH_BASE_PACKAGES" ]]; then
     echo "==> Installing base system packages..."
 
-    mapfile -t FEDORA_BASE < <(read_package_list "$FEDORA_BASE_PACKAGES")
+    mapfile -t ARCH_BASE < <(read_package_list "$ARCH_BASE_PACKAGES")
 
-    if ((${#FEDORA_BASE[@]} > 0)); then
-        dnf_install "${FEDORA_BASE[@]}"
+    if ((${#ARCH_BASE[@]} > 0)); then
+        pacman_install "${ARCH_BASE[@]}"
     fi
 fi
 
-if [[ -f "$FEDORA_PACKAGES" ]]; then
+if [[ -f "$ARCH_PACKAGES" ]]; then
     echo "==> Installing packages..."
 
-    mapfile -t FEDORA < <(read_package_list "$FEDORA_PACKAGES")
+    mapfile -t ARCH_PKGS < <(read_package_list "$ARCH_PACKAGES")
 
-    if ((${#FEDORA[@]} > 0)); then
-        dnf_install "${FEDORA[@]}"
+    if ((${#ARCH_PKGS[@]} > 0)); then
+        pacman_install "${ARCH_PKGS[@]}"
     fi
 else
-    echo "WARNING: $FEDORA_PACKAGES not found."
+    echo "WARNING: $ARCH_PACKAGES not found."
 fi
 
 # ------------------------------------------
 # NVIDIA driver
 # ------------------------------------------
-#
-# akmod builds the module against the installed kernel, in the
-# background after the package is installed. Rebooting before the build
-# finishes boots without a driver, so wait until the module exists.
 
 if ((HAS_NVIDIA)); then
     echo "==> Installing NVIDIA driver..."
 
-    # The "open" variant is what NVIDIA recommends for Turing and newer.
-
-    dnf_install \
-        kernel-devel \
-        kernel-headers \
-        akmod-nvidia-open \
-        xorg-x11-drv-nvidia-cuda \
-        libva-nvidia-driver \
-        libva-utils \
-        vdpauinfo
-
-    # Mark it as user-installed so autoremove does not remove it when
-    # cleaning up dependencies.
-    sudo dnf mark user akmod-nvidia-open 2>/dev/null || true
-
-    echo "==> Waiting for the kernel module to build (up to 10 minutes)..."
-
-    NVIDIA_READY=0
-
-    for i in {1..60}; do
-        if modinfo -F version nvidia &>/dev/null; then
-            NVIDIA_READY=1
-            break
-        fi
-
-        echo "    -> building... ($i/60)"
-        sleep 10
-    done
-
-    if ((NVIDIA_READY)); then
-        echo "==> NVIDIA module ready: $(modinfo -F version nvidia)"
+    # nvidia-open targets Turing and newer GPUs on the stock Arch kernel.
+    if pacman -Qq linux &>/dev/null; then
+        pacman_install \
+            nvidia-open \
+            nvidia-utils \
+            libva-nvidia-driver \
+            libva-utils \
+            vdpauinfo
     else
-        echo "WARNING: NVIDIA module is not ready yet."
-        echo "WARNING: Watch it with: journalctl --follow --grep=akmod"
-        echo "WARNING: Do not reboot until it finishes."
+        pacman_install \
+            nvidia-open-dkms \
+            nvidia-utils \
+            libva-nvidia-driver \
+            libva-utils \
+            vdpauinfo
     fi
+fi
+
+# ------------------------------------------
+# AUR helper & packages
+# ------------------------------------------
+
+AUR_HELPER=""
+
+if command -v paru &>/dev/null; then
+    AUR_HELPER="paru"
+elif command -v yay &>/dev/null; then
+    AUR_HELPER="yay"
+else
+    echo "==> Installing paru-bin from AUR..."
+    PARU_DIR="$TEMP_DIR/paru-bin"
+    if git clone --depth 1 https://aur.archlinux.org/paru-bin.git "$PARU_DIR" &&
+        (cd "$PARU_DIR" && makepkg -si --noconfirm); then
+        AUR_HELPER="paru"
+    else
+        echo "WARNING: Failed to install paru-bin; AUR packages will be skipped."
+    fi
+fi
+
+if [[ -n "$AUR_HELPER" && -f "$AUR_PACKAGES" ]]; then
+    echo "==> Installing AUR packages with $AUR_HELPER..."
+
+    mapfile -t AUR_PKGS < <(read_package_list "$AUR_PACKAGES")
+
+    if ((${#AUR_PKGS[@]} > 0)); then
+        aur_install "$AUR_HELPER" "${AUR_PKGS[@]}"
+    fi
+elif [[ -f "$AUR_PACKAGES" ]]; then
+    mapfile -t AUR_PKGS < <(read_package_list "$AUR_PACKAGES")
+    for pkg in "${AUR_PKGS[@]}"; do
+        MISSING_PACKAGES+=("aur:$pkg")
+    done
 fi
 
 # ------------------------------------------
@@ -438,9 +264,8 @@ fi
 # ------------------------------------------
 #
 # Node (via fnm), Bun and Rust are installed with their official
-# installers into the home directory, not with dnf, so their versions
-# can be changed without sudo. The installers may edit the fish config;
-# config.fish and conf.d/ from this repo are copied later and overwrite it.
+# installers into the home directory so their versions can be changed
+# without sudo.
 
 if [[ ! -x "$HOME/.local/share/fnm/fnm" ]]; then
     echo "==> Installing fnm..."
@@ -468,50 +293,51 @@ if [[ ! -x "$HOME/.cargo/bin/rustup" ]]; then
         MISSING_PACKAGES+=("rustup")
 fi
 
-# Crates from packages/cargo.txt. cargo is not on PATH yet when rustup
-# was just installed, so call it from ~/.cargo/bin directly. cargo itself
-# skips crates that are already installed at the latest version.
-
-CARGO="$HOME/.cargo/bin/cargo"
-
-if [[ -f "$CARGO_PACKAGES" && -x "$CARGO" ]]; then
-    echo "==> Installing cargo packages..."
-
-    mapfile -t CARGO_CRATES < <(read_package_list "$CARGO_PACKAGES")
-
-    for crate in "${CARGO_CRATES[@]}"; do
-        "$CARGO" install --locked "$crate" ||
-            MISSING_PACKAGES+=("cargo:$crate")
-    done
-fi
-
 # ------------------------------------------
-# Spotifast
+# Secure Boot (sbctl)
 # ------------------------------------------
 #
-# Fast native Rust Spotify client (https://spotifast.rocks/).
-# Downloads and installs the latest official release RPM from GitHub.
+# On Arch Linux / EndeavourOS, sbctl manages custom Secure Boot keys
+# and includes a pacman hook to re-sign kernels automatically.
+# Keys can only be enrolled while UEFI is in Setup Mode.
 
-if ! command -v spotifast &>/dev/null; then
-    echo "==> Installing Spotifast..."
+if [[ -d /sys/firmware/efi ]]; then
+    echo "==> Checking Secure Boot setup (sbctl)..."
+    pacman_install sbctl
 
-    ARCH="$(uname -m)"
-    SPOTIFAST_TAG="$(curl -sI https://github.com/crmne/spotifast/releases/latest | grep -i '^location:' | sed -E 's|.*/tag/v?([0-9.]+).*|\1|' | tr -d '\r\n')"
+    if command -v sbctl &>/dev/null; then
+        SB_STATUS="$(sbctl status 2>/dev/null || true)"
+        echo "$SB_STATUS"
 
-    if [[ -z "$SPOTIFAST_TAG" ]]; then
-        SPOTIFAST_TAG="$(curl -fsSL https://api.github.com/repos/crmne/spotifast/releases/latest 2>/dev/null | jq -r '.tag_name // empty' | sed 's/^v//')"
-    fi
+        if echo "$SB_STATUS" | grep -qi 'Setup Mode:.*Enabled'; then
+            echo "==> UEFI is in Setup Mode."
+            read -rp "Create & enroll Secure Boot keys with Microsoft CA now? [y/N]: " ENROLL_SB
 
-    if [[ -n "$SPOTIFAST_TAG" ]]; then
-        SPOTIFAST_RPM_URL="https://github.com/crmne/spotifast/releases/download/v${SPOTIFAST_TAG}/spotifast-${SPOTIFAST_TAG}-1.${ARCH}.rpm"
-        echo "    -> Installing Spotifast v${SPOTIFAST_TAG} (${ARCH})..."
-        dnf_install "$SPOTIFAST_RPM_URL" || MISSING_PACKAGES+=("spotifast")
-    else
-        echo "WARNING: Could not determine latest Spotifast version."
-        MISSING_PACKAGES+=("spotifast")
+            if [[ "${ENROLL_SB,,}" == "y" || "${ENROLL_SB,,}" == "yes" ]]; then
+                if [[ ! -f /usr/share/secureboot/keys/db/db.key ]]; then
+                    sudo sbctl create-keys
+                fi
+
+                sudo sbctl enroll-keys --microsoft
+                sudo sbctl sign-all || echo "WARNING: sbctl sign-all reported errors; check with: sudo sbctl verify"
+                echo "==> Secure Boot keys enrolled and EFI binaries signed."
+                echo "==> You can now enable Secure Boot in your UEFI firmware settings."
+            else
+                echo "==> Skipping Secure Boot key enrollment."
+            fi
+        elif echo "$SB_STATUS" | grep -qi 'Installed:.*✓'; then
+            echo "==> sbctl keys already installed; ensuring EFI binaries are signed..."
+            sudo sbctl sign-all || echo "WARNING: sbctl sign-all reported errors; check with: sudo sbctl verify"
+        else
+            echo "==> Secure Boot keys are not enrolled and UEFI is NOT in Setup Mode."
+            echo "    To enable Secure Boot later:"
+            echo "    1. Reboot into UEFI/BIOS and clear Secure Boot keys (enable Setup Mode)"
+            echo "    2. Run: sudo sbctl create-keys && sudo sbctl enroll-keys --microsoft && sudo sbctl sign-all"
+            echo "    3. Re-enable Secure Boot in UEFI/BIOS"
+        fi
     fi
 else
-    echo "==> Spotifast is already installed."
+    echo "==> Legacy BIOS boot detected; skipping Secure Boot setup."
 fi
 
 # ------------------------------------------
@@ -526,16 +352,16 @@ if [[ -n "$GREETER_SESSION" ]]; then
 
     sudo install -d /etc/greetd
 
-    # Fedora's greetd package creates the "greetd" user account via sysusers.d.
-    # Wrong name -> greetd dies at once with "session user not found".
-
-    if ! getent passwd greetd &>/dev/null; then
-        echo "ERROR: The greetd user account was not found."
+    # Arch's greetd package creates the "greeter" system user.
+    if getent passwd greeter &>/dev/null; then
+        GREETER_USER="greeter"
+    elif getent passwd greetd &>/dev/null; then
+        GREETER_USER="greetd"
+    else
+        echo "ERROR: Neither 'greeter' nor 'greetd' user account was found."
         echo "ERROR: Is the greetd package installed?"
         exit 1
     fi
-
-    GREETER_USER="greetd"
 
     echo "    -> Greeter account: $GREETER_USER"
     echo "    -> Writing /etc/greetd/config.toml"
@@ -549,12 +375,14 @@ command = "$GREETER_SESSION -- --session umbriel"
 user = "$GREETER_USER"
 EOF
 
-    # The greeter writes its config and logs here; the wrong owner gives
-    # a black screen even though the service looks active.
-
     if [[ -d /var/lib/noctalia-greeter ]]; then
         echo "    -> Fixing ownership of /var/lib/noctalia-greeter"
         sudo chown -R "$GREETER_USER": /var/lib/noctalia-greeter
+    fi
+
+    if command -v noctalia-greeter-apply-appearance &>/dev/null; then
+        echo "    -> Setting up Noctalia greeter appearance sync"
+        sudo noctalia-greeter-apply-appearance --setup-system || true
     fi
 
     DM_LINK="/etc/systemd/system/display-manager.service"
@@ -572,17 +400,9 @@ EOF
     sudo systemctl reset-failed greetd 2>/dev/null || true
     sudo systemctl enable greetd
 
-    # A minimal Fedora install defaults to multi-user.target, so boot
-    # stops at a TTY and greetd never starts.
-
     if [[ "$(systemctl get-default)" != "graphical.target" ]]; then
         echo "    -> Setting default target to graphical"
         sudo systemctl set-default graphical.target
-    fi
-
-    if [[ ! -e "$DM_LINK" ]]; then
-        echo "    -> Linking display-manager.service to greetd"
-        sudo ln -sf /usr/lib/systemd/system/greetd.service /etc/systemd/system/display-manager.service 2>/dev/null || true
     fi
 
     echo "==> Enabling base system services..."
@@ -613,15 +433,7 @@ if [[ -n "$FISH_PATH" ]]; then
             echo "$FISH_PATH" | sudo tee -a /etc/shells >/dev/null
         fi
 
-        # chsh lives in util-linux-user, which Fedora does not install
-        # by default.
-
-        if command -v chsh &>/dev/null; then
-            sudo chsh -s "$FISH_PATH" "$USER"
-        else
-            sudo usermod -s "$FISH_PATH" "$USER"
-        fi
-
+        sudo chsh -s "$FISH_PATH" "$USER"
         echo "    -> Fish is now the default shell."
     else
         echo "==> Fish is already the default shell."
@@ -695,13 +507,12 @@ if command -v xdg-mime &>/dev/null; then
     update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
     xdg-mime default imv-dir.desktop \
         image/png image/jpeg image/webp image/gif image/bmp image/tiff
+    xdg-mime default luciole.desktop inode/directory
 fi
 
 # ------------------------------------------
 # Done
 # ------------------------------------------
-
-rm -f "$STATE_FILE"
 
 echo
 echo "=========================================="

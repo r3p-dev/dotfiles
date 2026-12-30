@@ -1,0 +1,49 @@
+# Noctalia ecosystem
+umbriel
+noctalia
+noctalia-greeter
+greetd
+xwayland-satellite
+luciole
+
+# Luciole optional features (trash, network, previews, archives)
+gvfs
+gvfs-smb
+gvfs-dnssd
+gvfs-mtp
+ffmpegthumbnailer
+poppler
+7zip
+bat
+bubblewrap
+xdg-terminal-exec
+
+# Terminal and shell
+kitty
+fish
+starship
+zoxide
+fastfetch
+
+# Screenshots, recording, OCR (Noctalia screen toolkit)
+wl-clipboard
+slurp
+hyprpicker
+gpu-screen-recorder
+tesseract
+tesseract-data-eng
+tesseract-data-ind
+zbar
+
+# Media
+imv
+mpv
+mpv-mpris
+
+# Development and apps
+base-devel
+podman
+podman-compose
+go
+github-cli
+firefox

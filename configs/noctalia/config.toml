@@ -3,10 +3,14 @@ high_contrast = false
 ui_scale = 1.0
 
 [audio]
+enable_notification_sounds = true
 enable_overdrive = true
+enable_power_sounds = true
+enable_screenshot_sounds = true
 enable_sounds = false
-sound_volume = 0.5
+enable_volume_sounds = true
 sound_theme = "freedesktop"
+sound_volume = 0.5
 
 [backdrop]
 blur_intensity = 0.5
@@ -18,16 +22,19 @@ order = [ "default" ]
 
     [bar.default]
     auto_hide = false
+    auto_hide_delay_ms = 0
     background_opacity = 1.0
-    border = "outline"
+    border = "outline_variant"
     border_width = 0.0
     capsule = false
-    capsule_fill = "surface_variant"
+    capsule_border_width = 1.0
+    capsule_fill = "surface_container"
     capsule_group = []
     capsule_opacity = 1.0
     capsule_padding = 6.0
     capsule_thickness = 0.75999999046325684
     center = [ "workspaces", "privacy" ]
+    compositor_blur = true
     concave_edge_corners = true
     contact_shadow = false
     enabled = true
@@ -51,13 +58,21 @@ order = [ "default" ]
     scale = 1.0
     shadow = true
     show_on_workspace_switch = true
+    show_tooltip = true
     smart_auto_hide = false
     start = [ "clock", "notifications", "media" ]
     thickness = 34
     widget_spacing = 6
 
+        [bar.default.dead_zone]
+        click_through = false
+
 [battery]
-warning_threshold = 10
+warning_threshold = 15
+
+[bluetooth]
+connect_when_enabled = true
+connection_notifications = true
 
 [brightness]
 enable_ddcutil = false
@@ -66,13 +81,22 @@ minimum_brightness = 0.0
 sync_all_monitors = false
 
 [calendar]
+dedupe_events = false
+dedupe_ignore_patterns = []
 enabled = false
 event_date_format = "%A %e %B"
 event_time_format = "%H:%M"
 refresh_minutes = 15
 
+    [calendar.reminders]
+    all_day_digest_time = "09:00"
+    default_lead_minutes = 10
+    enabled = true
+    use_event_reminders = true
+
 [control_center]
 hidden_tabs = []
+show_avatar_border = false
 show_session_button = true
 show_shortcut_labels = true
 sidebar = "compact"
@@ -80,8 +104,14 @@ sidebar_section = "compact"
 width = 700
 
     [control_center.calendar]
+    hide_past_events = false
+    past_events_threshold_minutes = 30
     show_events_card = true
+    show_events_location = false
     show_week_numbers = false
+
+    [control_center.media]
+    show_visualizer = true
 
     [[control_center.shortcuts]]
     type = "8bury/lid-guard:lid-guard-toggle"
@@ -108,6 +138,7 @@ widget_order = [ "desktop-widget-1" ]
     cx = 224.0
     cy = 188.0
     enabled = true
+    output = ""
     placement_height = 1080.0
     placement_width = 1920.0
     rotation = 0.0
@@ -123,8 +154,9 @@ active_opacity = 1.0
 active_scale = 1.0
 auto_hide = false
 background_opacity = 0.87999999523162842
-border = "outline"
+border = "outline_variant"
 border_width = 0.0
+compositor_blur = true
 concave_edge_corners = true
 cross_axis_padding = 8
 enabled = false
@@ -248,11 +280,15 @@ sunset = ""
 allow_empty_password = false
 blur_intensity = 0.5
 blurred_desktop = false
+edge_smoothness = 0.30000001192092896
 enabled = true
 fingerprint = true
+grace_period_seconds = 0
 lock_before_suspend = true
 monitors = []
 tint_intensity = 0.30000001192092896
+transition = [ "fade", "wipe", "disc", "stripes", "zoom", "honeycomb", "vortex", "pixel", "diamond", "golden", "melt" ]
+transition_duration = 1500.0
 wallpaper = ""
 
 [lockscreen_widgets]
@@ -265,19 +301,20 @@ widget_order = [ "lockscreen-login-box" ]
     major_interval = 4
     visible = true
 
-    [lockscreen_widgets.widget."lockscreen-login-box"]
+    [lockscreen_widgets.widget.lockscreen-login-box]
     box_height = 196.0
     box_width = 810.0
     cx = 960.0
     cy = 898.0
     enabled = true
+    output = ""
     placement_height = 1080.0
     placement_width = 1920.0
     rotation = 0.0
     type = "login_box"
 
-        [lockscreen_widgets.widget."lockscreen-login-box".settings]
-        background_color = "surface_variant"
+        [lockscreen_widgets.widget.lockscreen-login-box.settings]
+        background_color = "surface_container"
         background_opacity = 0.88
         background_radius = 12.0
         center_password_text = false
@@ -299,12 +336,14 @@ temperature_day = 6500
 temperature_night = 4000
 
 [notification]
-follow_focused_output = true
 background_opacity = 0.97000002861022949
 border = true
+border_color = "outline_variant"
+border_width = 1.0
 collapse_on_dismiss = true
 enable_daemon = true
-history_retention_hours = 0
+follow_focused_output = true
+history_retention_hours = 24
 keep_dismissed_in_history = true
 layer = "overlay"
 max_visible = 0
@@ -315,29 +354,35 @@ position = "bottom_center"
 scale = 1.0
 show_actions = true
 show_app_name = true
+width = 360
 
 [osd]
-follow_focused_output = true
 background_opacity = 0.97000002861022949
 border = true
+border_color = "outline_variant"
+border_width = 1.0
 enabled = true
+follow_focused_output = true
+hide_delay_ms = 1400
 monitors = []
 offset_x = 20
 offset_y = 20
-orientation = "horizontal"
-position = "bottom_center"
-position_vertical = "top_center"
+orientation = "vertical"
+position = "top_center"
+position_vertical = "center_right"
 scale = 1.0
 
     [osd.kinds]
     bluetooth = true
     brightness = true
     caffeine = true
+    custom = true
     dnd = true
     keyboard_backlight = true
     keyboard_layout = true
     lock_keys = true
     media = true
+    media_volume = true
     nightlight = true
     power_profile = true
     privacy = true
@@ -347,10 +392,10 @@ scale = 1.0
     wifi = true
 
 [plugin_settings."alexander/screen-toolkit"]
-record-audio-out = true
 record-audio-in = true
-record-skip-confirmation = true
+record-audio-out = true
 record-copy-to-clipboard = true
+record-skip-confirmation = true
 
 [plugins]
 auto_update = "all"
@@ -369,10 +414,10 @@ enabled = [ "noctalia/notes", "alexander/screen-toolkit", "8bury/lid-guard" ]
     name = "community"
 
 [shell]
-app_icon_colorize = false
 avatar_path = ""
 button_borders = true
 card_borders = true
+circular_avatar = true
 clipboard_auto_paste = "auto"
 clipboard_confirm_clear_history = true
 clipboard_enabled = true
@@ -388,20 +433,27 @@ input_borders = true
 lang = "en"
 launch_apps_as_systemd_services = false
 launch_apps_custom_command = ""
+niri_overview_close_on_launch_enabled = false
 niri_overview_type_to_launch_enabled = false
 offline_mode = false
 password_style = "default"
 polkit_agent = true
 popup_borders = true
 popup_shadows = true
+readline_shortcuts = false
 screen_time_enabled = true
+settings_expand_all_groups = false
 settings_show_advanced = true
 settings_window_translucent = true
 setup_wizard_enabled = true
 shared_gl_context = true
+show_close_buttons = true
 show_location = true
 telemetry_enabled = true
 time_format = "{:%H:%M}"
+umbriel_audio_provider_enabled = false
+umbriel_overview_close_on_launch_enabled = false
+umbriel_overview_type_to_launch_enabled = false
 
     [shell.animation]
     enabled = true
@@ -410,23 +462,42 @@ time_format = "{:%H:%M}"
     [shell.greeter_sync]
     auto_sync = true
 
+    [shell.keyboard_layout]
+
     [shell.launcher]
     app_grid = false
     auto_paste = "auto"
     categories = true
-    compact = false
+    category_icons_only = false
+    compact = true
+    default_view = "all"
     fetch_exchange_rates = true
+    ignore_mouse = false
+    layout = "full"
     pinned = []
     provider_prefix = "/"
+    search_position = "bottom"
     show_app_actions = false
     show_app_origin_indicator = true
     show_icons = true
+    show_navigation_labels = true
+    show_session_button = true
+    show_settings_button = true
     sort_by_usage = false
+    track_usage = false
+    width = 760
+
+        [shell.launcher.dmenu]
+
+        [shell.launcher.panels]
+        ignored = [ "polkit", "setup-wizard", "test", "launcher" ]
 
     [shell.mpris]
     blacklist = []
 
     [shell.panel]
+    border_color = "outline_variant"
+    border_width = 1.0
     borders = true
     clipboard_placement = "floating"
     clipboard_position = "center"
@@ -450,6 +521,7 @@ time_format = "{:%H:%M}"
     transparency_mode = "solid"
     wallpaper_placement = "floating"
     wallpaper_position = "center"
+    wallpaper_show_names = true
 
     [shell.privacy]
     cam_filter_regex = ""
@@ -462,22 +534,31 @@ time_format = "{:%H:%M}"
 
     [shell.screenshot]
     annotate = true
-    close_on_copy = true
     confirm_region = true
     copy_to_clipboard = true
     directory = "/home/r3p/Pictures/Screenshots"
     filename_pattern = ""
+    format = "png"
     freeze_screen = true
     pipe_command = ""
     pipe_to_command = false
+    quality = 100
+    region_border_width = 2.0
+    region_dim_opacity = 0.64999997615814209
+    region_modifier = "none"
     remember_last_region = true
     save_to_file = true
     show_cursor = false
+    show_region_dimensions = true
+    show_region_hint = true
+    skip_annotate_on_copy_save = true
 
     [shell.session]
     grid = false
     grid_columns = 3
     show_shortcuts = true
+
+        [shell.session.power]
 
         [[shell.session.actions]]
         action = "lock"
@@ -486,6 +567,7 @@ time_format = "{:%H:%M}"
         enabled = true
         glyph = ""
         label = ""
+        lockscreen_shortcut = ""
         shortcut = "1"
         variant = "default"
 
@@ -496,6 +578,7 @@ time_format = "{:%H:%M}"
         enabled = true
         glyph = ""
         label = ""
+        lockscreen_shortcut = ""
         shortcut = "2"
         variant = "default"
 
@@ -506,6 +589,7 @@ time_format = "{:%H:%M}"
         enabled = true
         glyph = ""
         label = ""
+        lockscreen_shortcut = ""
         shortcut = "3"
         variant = "default"
 
@@ -516,6 +600,7 @@ time_format = "{:%H:%M}"
         enabled = true
         glyph = ""
         label = ""
+        lockscreen_shortcut = ""
         shortcut = "4"
         variant = "destructive"
 
@@ -526,6 +611,7 @@ time_format = "{:%H:%M}"
         enabled = false
         glyph = ""
         label = ""
+        lockscreen_shortcut = ""
         shortcut = "3"
         variant = "default"
 
@@ -534,12 +620,13 @@ time_format = "{:%H:%M}"
     direction = "down"
 
     [shell.window_switcher]
-    style = "carousel"              
-    current_workspace_only = false 
-    show_all_outputs = true         
+    current_workspace_only = false
+    mru = false
+    show_all_outputs = true
     show_app_icon = true
     show_caption = true
     show_count = true
+    style = "carousel"
 
 [storage]
 key_file = ""
@@ -590,6 +677,7 @@ mode = "dark"
 pure_black_dark = true
 shell_mode = "follow"
 source = "custom"
+sync_color_scheme = true
 wallpaper_scheme = "m3-tonal-spot"
 
     [theme.templates]
@@ -615,6 +703,7 @@ transition_on_startup = false
     enabled = false
     interval_seconds = 1800
     order = "random"
+    pause_on_fullscreen = false
     recursive = true
 
 [weather]

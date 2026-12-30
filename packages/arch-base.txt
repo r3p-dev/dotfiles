@@ -1,0 +1,27 @@
+# Audio
+pipewire
+pipewire-pulse
+wireplumber
+pavucontrol
+
+# Networking and Bluetooth
+networkmanager
+firewalld
+bluez
+bluez-utils
+
+# Wayland and portals
+xdg-desktop-portal
+xdg-desktop-portal-gtk
+xdg-user-dirs
+xdg-utils
+
+# Fonts
+noto-fonts
+noto-fonts-emoji
+
+# Core utilities
+git
+curl
+wget
+unzip

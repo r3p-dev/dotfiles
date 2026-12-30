@@ -1,0 +1,5 @@
+# Installed with paru or yay after official Arch packages.
+brave-origin-bin
+visual-studio-code-bin
+spotifast-bin
+wl-screenrec
